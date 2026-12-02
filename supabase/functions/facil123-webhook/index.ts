@@ -13,6 +13,8 @@ import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supa
 //   POST  header X-Facil123-Webhook-Secret: <segredo>   corpo {"licensee_id": 2702|2704, "invoice_id": <n>}
 //   200 anotado · 400 corpo inválido ou empresa desconhecida · 401 segredo errado/ausente
 //   405 método · 503 falha ao anotar (o Fácil 123 registra a falha e alerta o supervisor da automação)
+//   Relógio (pg_cron, 1 min): POST com header x-cron-secret (segredo PRÓPRIO, Vault 'facil123_relogio_secret')
+//   processa um lote de até 20 vendas vencidas da lista.
 //
 // Segredo: Vault 'facil123_webhook_secret' (RPC crm_facil123_webhook_secret, só service_role). Não entra no
 // repositório. verify_jwt=false: o Fácil 123 não manda JWT; a autenticação é só o segredo (sem HMAC, sem IP fixo).
@@ -149,11 +151,19 @@ function mapVenda(v: Venda) {
 // Rodar duas vezes (inclusive ao mesmo tempo) dá o mesmo resultado: a reserva (lease) impede duas
 // execuções na mesma venda, e a gravação é idempotente e não sobrescreve versão mais nova.
 
-export async function processarVenda(supabase: Cliente, idVenda: number): Promise<{ resultado: string; detalhe?: unknown }> {
-  const { data: reservadas, error: errRes } = await supabase.rpc('facil123_reservar', { p_limite: 1, p_id_venda: idVenda })
-  if (errRes) throw new Error(`reservar: ${errRes.message}`)
-  const r = (reservadas as { id_venda: number; empresa: Empresa; avisos: number }[] | null)?.[0]
-  if (!r) return { resultado: 'nada_a_fazer' } // outra execução já está com ela, já saiu da lista ou a empresa está pausada
+type Reservada = { id_venda: number; empresa: Empresa; avisos: number }
+
+// Reserva (lease) vendas vencidas da lista: uma específica (aviso) ou um lote (relógio). Vazio = outra execução já
+// está com ela, já saiu da lista, ainda não venceu ou a empresa está pausada.
+async function reservar(supabase: Cliente, idVenda: number | null, limite: number): Promise<Reservada[]> {
+  const { data, error } = await supabase.rpc('facil123_reservar', { p_limite: limite, p_id_venda: idVenda })
+  if (error) throw new Error(`reservar: ${error.message}`)
+  return (data as Reservada[] | null) ?? []
+}
+
+// Processa uma venda JÁ reservada.
+async function processarReservada(supabase: Cliente, r: Reservada): Promise<{ resultado: string; detalhe?: unknown }> {
+  const idVenda = r.id_venda
   const empresa = r.empresa
 
   const falhar = async (erro: string, contar = true, depoisS = 60) => {
@@ -215,12 +225,60 @@ export async function processarVenda(supabase: Cliente, idVenda: number): Promis
   }
 }
 
+// ── Etapa 5: relógio (retomada das pendências) ──────────────────────────
+// Chamado pelo pg_cron a cada 1 min (só quando há venda vencida). Pega até LOTE vendas vencidas e processa uma
+// a uma, com folga entre chamadas (limite do Fácil 123: 30 a cada 5 s). Se uma empresa é pausada no meio
+// (429 / 401 / 5xx), o resto das vendas dela volta para a lista sem contar falha. Nada fica reservado: o que
+// sobrar do orçamento de tempo é liberado.
+const LOTE = 20
+const ORCAMENTO_MS = 100_000
+const FOLGA_MS = 250
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+
+async function rodarRelogio(supabase: Cliente) {
+  const ini = Date.now()
+  const lote = await reservar(supabase, null, LOTE)
+  const resumo: Record<string, number> = {}
+  const pausadas = new Set<Empresa>()
+  for (const r of lote) {
+    if (pausadas.has(r.empresa) || Date.now() - ini > ORCAMENTO_MS) {
+      await supabase.rpc('facil123_falhar', { p_id_venda: r.id_venda, p_erro: null, p_contar: false, p_depois: '60 seconds' })
+      resumo.adiadas = (resumo.adiadas ?? 0) + 1
+      continue
+    }
+    const res = await processarReservada(supabase, r)
+    resumo[res.resultado] = (resumo[res.resultado] ?? 0) + 1
+    if (res.resultado === 'limite' || res.resultado === 'empresa_pausada') pausadas.add(r.empresa)
+    await sleep(FOLGA_MS)
+  }
+  return { lote: lote.length, resumo, ms: Date.now() - ini }
+}
+
 // ── Recebedor ────────────────────────────────────────────────────────────
 
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ ok: false, error: 'método não permitido' }, 405)
 
   const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+
+  // Relógio: header x-cron-secret com segredo PRÓPRIO (Vault 'facil123_relogio_secret'), diferente do aviso.
+  const cron = req.headers.get('x-cron-secret')
+  if (cron !== null) {
+    const { data: segredoRelogio, error: errRelogio } = await supabase.rpc('crm_facil123_relogio_secret')
+    if (errRelogio || typeof segredoRelogio !== 'string' || !segredoRelogio) {
+      console.error('facil123-webhook: segredo do relógio indisponível', errRelogio?.message)
+      return json({ ok: false, error: 'configuração indisponível' }, 503)
+    }
+    if (!cron || !(await segredoConfere(cron, segredoRelogio))) return json({ ok: false, error: 'não autorizado' }, 401)
+    try {
+      const r = await rodarRelogio(supabase)
+      console.log('facil123-webhook: relógio', JSON.stringify(r))
+      return json({ ok: true, ...r })
+    } catch (e) {
+      console.error('facil123-webhook: relógio', (e as Error).message)
+      return json({ ok: false, error: (e as Error).message }, 500)
+    }
+  }
 
   // 1) segredo (401 se errado ou ausente)
   const recebido = req.headers.get('x-facil123-webhook-secret') ?? ''
@@ -254,7 +312,10 @@ Deno.serve(async (req: Request) => {
   // 4) responde 200 e só então busca a venda (a anotação já garante a retomada pelo relógio)
   // deno-lint-ignore no-explicit-any
   const rt = (globalThis as any).EdgeRuntime
-  const trabalho = processarVenda(supabase, idVenda)
+  const trabalho = (async () => {
+    const [r] = await reservar(supabase, idVenda, 1)
+    return r ? await processarReservada(supabase, r) : { resultado: 'nada_a_fazer' }
+  })()
     .then(r => console.log('facil123-webhook:', idVenda, empresa, JSON.stringify(r)))
     .catch(e => console.error('facil123-webhook: busca', idVenda, (e as Error).message))
   if (rt?.waitUntil) rt.waitUntil(trabalho)

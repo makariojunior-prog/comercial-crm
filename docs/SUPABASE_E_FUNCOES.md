@@ -58,9 +58,16 @@ O Fácil 123 avisa `{"licensee_id", "invoice_id"}`; o app anota, responde 200 e 
 varredura acima (`sync-facil123`) **segue rodando em paralelo por 7 dias** e só é desligada na virada, que o
 Makário decide. Guia do Fácil 123: `guia-integracao-webhook-facil123.md` (fora do repo).
 
-- **Estado (02/12/2026):** etapas 2, 3 e 4 no ar (anota, responde 200 e busca/guarda a venda). O relógio
-  (etapa 5) e a tela de alertas (etapa 6) ainda não existem; até lá, o que falhar fica na lista esperando.
+- **Estado (02/12/2026):** etapas 2 a 5 no ar (anota, responde 200, busca/guarda a venda e o relógio retoma o
+  que ficou). A tela de alertas (etapa 6) ainda não existe: falhas só aparecem em `facil123_pendencias`.
   **A automação do Fácil 123 só liga depois que eles confirmarem**; enquanto isso a varredura antiga cobre tudo.
+- **Relógio:** pg_cron `facil123-relogio`, a cada 1 min, chama a própria `facil123-webhook` com header
+  `x-cron-secret` (Vault `facil123_relogio_secret`, RPC `crm_facil123_relogio_secret`; segredo PRÓPRIO, diferente
+  do segredo do aviso). O comando só chama a função quando há venda vencida, livre e de empresa não pausada
+  (lista vazia = nenhuma invocação). Lote de até 20, uma a uma, 250 ms de folga, orçamento de 100 s;
+  `timeout_milliseconds = 120000` (o padrão do `pg_net` é 5 s). Se uma empresa é pausada no meio do lote, o
+  resto dela volta sem contar falha. A resposta HTTP real fica em `net._http_response`
+  (`{"ok":true,"lote":n,"resumo":{...}}`); `cron.job_run_details` só mostra que enfileirou.
 - **Busca da venda (`processarVenda`, em `facil123-webhook`):** reserva (lease) → `getInvoice` com o token da
   empresa da pendência → `sync_atacado_api` → `facil123_concluir`. `429` (ou `RATE_LIMITED`): pausa a empresa
   pelo `Retry-After` e libera a venda sem contar falha. `401`, `FORBIDDEN`, token ausente e `5xx`: pausa a
