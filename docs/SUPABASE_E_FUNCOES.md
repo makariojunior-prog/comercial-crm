@@ -9,7 +9,7 @@ secrets do Supabase, nunca no código.
 ## Edge Functions (`supabase/functions/`)
 
 - Webhooks: `ifood-webhook` (assinatura), `food99-webhook`, `varejo-webhook`, `instagram-webhook`
-  (segredo), `digisac-webhook`.
+  (segredo), `digisac-webhook`, `facil123-webhook` (segredo no header; ver "Fácil 123 por webhook").
 - Sincronizações: `sync-atacado`, `sync-facil123`, `sync-ifood-status`, `sync-99food-status`,
   `ifood-merchant`.
 - `automacao-lumar` (WhatsApp da Lumar): exige usuário do Comercial, exceto `executar` do cron
@@ -51,6 +51,37 @@ Substituiu a planilha do webhook como fonte dos pedidos do atacado (05/11/2026).
 - Estoque NÃO vem do Fácil 123 (separado por licenciado, e a câmara fria é única): será do futuro app de
   Produção, que também será o catálogo de produtos de referência.
 - Conferência: `atacado_conferencia_api()` compara a planilha antiga com a API pelo `id_venda`.
+
+## Fácil 123 por webhook (em implantação, branch `feat/facil123-webhook`)
+
+O Fácil 123 avisa `{"licensee_id", "invoice_id"}`; o app anota, responde 200 e só depois busca a venda. A
+varredura acima (`sync-facil123`) **segue rodando em paralelo por 7 dias** e só é desligada na virada, que o
+Makário decide. Guia do Fácil 123: `guia-integracao-webhook-facil123.md` (fora do repo).
+
+- **Estado (02/12/2026):** etapas 2 e 3 no ar. O webhook só anota; a busca da venda (etapa 4), o relógio
+  (etapa 5) e a tela de alertas (etapa 6) ainda não existem. **O endereço ainda não foi entregue ao suporte do
+  Fácil 123**; só será depois de a etapa 4 estar pronta, e a automação só liga quando eles confirmarem.
+- `facil123-webhook` (`verify_jwt=false`): `POST` com header `X-Facil123-Webhook-Secret` (comparação em tempo
+  constante) e corpo `{"licensee_id": 2702|2704, "invoice_id": n}`. Ordem: segredo (401) → corpo e empresa
+  (400; 2702 = LUMAR, 2704 = CANTINA, a empresa nunca é deduzida do id da venda) → `facil123_anotar` com
+  limite de 2,5 s (falha = 503) → 200 → `EdgeRuntime.waitUntil` para a busca. URL:
+  `https://taicaxtjtikdajmhtsxc.supabase.co/functions/v1/facil123-webhook`.
+- **Segredo do aviso:** Vault `facil123_webhook_secret` (lido pela RPC `crm_facil123_webhook_secret`, só
+  `service_role`). Nunca no repositório; entregue ao suporte do Fácil 123 por canal privado. É diferente do
+  `facil123_cron_secret` (cron). Rotação: `vault.update_secret` e avisar o suporte.
+- **Lista de pendências** (`facil123_pendencias`, chave `id_venda`, RLS: só membros leem): `facil123_anotar`
+  (repetido soma `avisos`, não duplica), `facil123_reservar` (lease com `skip locked`; pula empresa pausada),
+  `facil123_concluir` (se `avisos` mudou no meio, a venda fica para o próximo ciclo), `facil123_falhar`
+  (espera 2, 4, 8, 16, 32, 60 min, 2 h, teto 4 h; na 10ª falha marca `parada_em`, sem apagar),
+  `facil123_empresa_pausar` (429/401: `facil123_empresa_estado`) e `facil123_reabrir` (botão "tentar de novo").
+  Alerta planejado: 5ª falha seguida (1ª para 401/FORBIDDEN).
+- `sync_atacado_api` ganhou a **trava de `updated_at`**: versão mais velha nunca sobrescreve a mais nova.
+- Nota de entrada (`departure_or_entry = 'entry'`) é descartada, não guardada. Venda cancelada continua
+  guardada (`status_erp = 'canceled'`). Nunca alterar a venda no Fácil 123 em resposta a um aviso (loop).
+- Tokens: no desenvolvimento e no paralelo, os atuais (Token de API). Antes da virada, tokens pessoais
+  somente leitura, 90 dias, de um usuário dedicado em cada empresa; o Makário renova; alerta 7 dias antes.
+- Critério de aprovação do paralelo (7 dias): a varredura antiga não insere nem atualiza nenhuma venda, zero
+  alertas de venda parada, e teste ponta a ponta (criar, alterar, cancelar) certo nas duas empresas.
 
 ## Notícias e IA
 
