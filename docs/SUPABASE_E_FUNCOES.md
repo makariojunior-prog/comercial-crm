@@ -58,9 +58,19 @@ O Fácil 123 avisa `{"licensee_id", "invoice_id"}`; o app anota, responde 200 e 
 varredura acima (`sync-facil123`) **segue rodando em paralelo por 7 dias** e só é desligada na virada, que o
 Makário decide. Guia do Fácil 123: `guia-integracao-webhook-facil123.md` (fora do repo).
 
-- **Estado (02/12/2026):** etapas 2 a 5 no ar (anota, responde 200, busca/guarda a venda e o relógio retoma o
-  que ficou). A tela de alertas (etapa 6) ainda não existe: falhas só aparecem em `facil123_pendencias`.
+- **Estado (02/12/2026):** etapas 2 a 6 prontas (anota, responde 200, busca/guarda a venda, o relógio retoma o
+  que ficou e os alertas aparecem no CRM). Faltam o teste ponta a ponta com o Fácil 123 e o paralelo (etapa 7).
   **A automação do Fácil 123 só liga depois que eles confirmarem**; enquanto isso a varredura antiga cobre tudo.
+- **Alertas (só admin):** seção "Fácil 123 — avisos por webhook" em Configurações (`Facil123Webhook.tsx`) e
+  bolinha vermelha no item Configurações do menu (RPC `facil123_alertas()`, atualiza a cada 60 s). Alerta quando:
+  venda com 5 falhas seguidas (1 falha se for 401 / FORBIDDEN / token ausente); venda parada (10ª falha); empresa
+  pausada; pendência atrasada (retentativa vencida há mais de 10 min sem ninguém pegar: relógio parado);
+  token **pessoal** a 7 dias ou menos de vencer, vencido ou sem data. A seção lista as pendências com "Tentar de
+  novo" (`facil123_reabrir`), tem o botão "Sincronizar venda" (`facil123_sincronizar_venda`, para o alerta que o
+  Fácil 123 manda ao supervisor da automação; o relógio busca em até 1 min) e registra tipo, vencimento e
+  responsável de cada token (`facil123_tokens`, `facil123_token_salvar`). O **valor** dos tokens nunca fica no
+  banco nem na tela. Hoje os tokens são "Token de API" (não vencem): ao trocar pelos pessoais antes da virada,
+  mude o tipo para `pessoal` e registre o vencimento (90 dias).
 - **Relógio:** pg_cron `facil123-relogio`, a cada 1 min, chama a própria `facil123-webhook` com header
   `x-cron-secret` (Vault `facil123_relogio_secret`, RPC `crm_facil123_relogio_secret`; segredo PRÓPRIO, diferente
   do segredo do aviso). O comando só chama a função quando há venda vencida, livre e de empresa não pausada
