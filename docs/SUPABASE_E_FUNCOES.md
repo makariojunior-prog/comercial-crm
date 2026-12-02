@@ -58,9 +58,15 @@ O Fácil 123 avisa `{"licensee_id", "invoice_id"}`; o app anota, responde 200 e 
 varredura acima (`sync-facil123`) **segue rodando em paralelo por 7 dias** e só é desligada na virada, que o
 Makário decide. Guia do Fácil 123: `guia-integracao-webhook-facil123.md` (fora do repo).
 
-- **Estado (02/12/2026):** etapas 2 e 3 no ar. O webhook só anota; a busca da venda (etapa 4), o relógio
-  (etapa 5) e a tela de alertas (etapa 6) ainda não existem. **O endereço ainda não foi entregue ao suporte do
-  Fácil 123**; só será depois de a etapa 4 estar pronta, e a automação só liga quando eles confirmarem.
+- **Estado (02/12/2026):** etapas 2, 3 e 4 no ar (anota, responde 200 e busca/guarda a venda). O relógio
+  (etapa 5) e a tela de alertas (etapa 6) ainda não existem; até lá, o que falhar fica na lista esperando.
+  **A automação do Fácil 123 só liga depois que eles confirmarem**; enquanto isso a varredura antiga cobre tudo.
+- **Busca da venda (`processarVenda`, em `facil123-webhook`):** reserva (lease) → `getInvoice` com o token da
+  empresa da pendência → `sync_atacado_api` → `facil123_concluir`. `429` (ou `RATE_LIMITED`): pausa a empresa
+  pelo `Retry-After` e libera a venda sem contar falha. `401`, `FORBIDDEN`, token ausente e `5xx`: pausa a
+  empresa (15 min; 5 min para 5xx) e registra a falha. `NOT_FOUND` e demais erros: falha só da venda, com
+  espera crescente. Nota de entrada é só tirada da lista. **Não aciona o `sync-atacado`**: no paralelo quem leva
+  `atacado_pedidos_api` → `atacado_pedidos` é a varredura antiga; o relógio passa a acionar na virada (etapa 8).
 - `facil123-webhook` (`verify_jwt=false`): `POST` com header `X-Facil123-Webhook-Secret` (comparação em tempo
   constante) e corpo `{"licensee_id": 2702|2704, "invoice_id": n}`. Ordem: segredo (401) → corpo e empresa
   (400; 2702 = LUMAR, 2704 = CANTINA, a empresa nunca é deduzida do id da venda) → `facil123_anotar` com
