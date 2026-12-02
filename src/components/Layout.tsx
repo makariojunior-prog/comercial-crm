@@ -20,10 +20,10 @@ import ErrorBoundary from './ErrorBoundary'
 import NoticiasTicker from './NoticiasTicker'
 import SolicitarCompra from './SolicitarCompra'
 
-function NavBadge({ n, className = '' }: { n: number; className?: string }) {
+function NavBadge({ n, className = '', red = false }: { n: number; className?: string; red?: boolean }) {
   if (!n) return null
   return (
-    <span className={`min-w-[18px] h-[18px] px-1 rounded-full bg-green-500 text-white text-[10px] font-bold flex items-center justify-center ${className}`}>
+    <span className={`min-w-[18px] h-[18px] px-1 rounded-full ${red ? 'bg-red-500' : 'bg-green-500'} text-white text-[10px] font-bold flex items-center justify-center ${className}`}>
       {n}
     </span>
   )
@@ -83,7 +83,21 @@ export default function Layout() {
     window.addEventListener('positivacoes-changed', load)
     return () => window.removeEventListener('positivacoes-changed', load)
   }, [isAdmin, location.pathname])
-  const badgeFor = (to: string) => (to === '/comissao' ? elegiveis : 0)
+  // Aviso ao Administrador: alertas da integração Fácil 123 por webhook (venda falhando/parada, empresa pausada,
+  // pendência atrasada, token vencendo). A lista e as ações ficam em Configurações.
+  const [facilAlertas, setFacilAlertas] = useState(0)
+  useEffect(() => {
+    if (!isAdmin) { setFacilAlertas(0); return }
+    const load = () => {
+      supabase.rpc('facil123_alertas')
+        .then(({ data }) => setFacilAlertas(typeof data?.total === 'number' ? data.total : 0))
+    }
+    load()
+    const timer = window.setInterval(load, 60_000)
+    window.addEventListener('facil123-alertas-changed', load)
+    return () => { window.clearInterval(timer); window.removeEventListener('facil123-alertas-changed', load) }
+  }, [isAdmin, location.pathname])
+  const badgeFor = (to: string) => (to === '/comissao' ? elegiveis : to === '/configuracoes' ? facilAlertas : 0)
 
   // Ctrl+K / Cmd+K opens search
   useEffect(() => {
@@ -175,7 +189,7 @@ export default function Layout() {
             {navItems.map(({ to, icon: Icon, label }) =>
               isIconsMode ? (
                 <div key={to} className="group relative">
-                  <NavBadge n={badgeFor(to)} className="absolute -top-1 -right-1 z-10 pointer-events-none" />
+                  <NavBadge n={badgeFor(to)} red={to === '/configuracoes'} className="absolute -top-1 -right-1 z-10 pointer-events-none" />
                   <NavLink
                     to={to}
                     className={({ isActive }) =>
@@ -202,7 +216,7 @@ export default function Layout() {
                 >
                   <Icon size={18} />
                   {label}
-                  <NavBadge n={badgeFor(to)} className="ml-auto" />
+                  <NavBadge n={badgeFor(to)} red={to === '/configuracoes'} className="ml-auto" />
                 </NavLink>
               )
             )}
@@ -418,7 +432,7 @@ export default function Layout() {
             >
               <span className="relative">
                 <Icon size={20} />
-                <NavBadge n={badgeFor(to)} className="absolute -top-1.5 -right-2.5" />
+                <NavBadge n={badgeFor(to)} red={to === '/configuracoes'} className="absolute -top-1.5 -right-2.5" />
               </span>
               <span className="mt-0.5 whitespace-nowrap text-[10px]">{label}</span>
             </NavLink>

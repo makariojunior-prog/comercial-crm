@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext'
 import type { ModuleId } from '../contexts/AuthContext'
 import { ALL_MODULES } from '../contexts/AuthContext'
 import { usePreferences, DEFAULT_DASHBOARD_WIDGETS, DASHBOARD_WIDGET_LABELS } from '../contexts/PreferencesContext'
+import Facil123Webhook from '../components/Facil123Webhook'
 
 export default function SettingsPage() {
   const { isAdmin, canAccess } = useAuth()
@@ -288,6 +289,9 @@ export default function SettingsPage() {
 
       {/* ─── Dashboard TV — somente Admin ───────────────────────── */}
       {isAdmin && <TvDashboardSection />}
+
+      {/* ─── Fácil 123 por webhook — somente Admin ──────────────── */}
+      {isAdmin && <Facil123Webhook />}
 
       {/* ─── Admin note ─────────────────────────────────────────── */}
       {isAdmin && (
