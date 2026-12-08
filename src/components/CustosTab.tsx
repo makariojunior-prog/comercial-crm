@@ -247,7 +247,7 @@ function CustoModal({ custo, vehicles, drivers, onClose, onSaved }: CustoModalPr
     // Auto-update vehicle km_atual if odometer provided
     if (payload.km_odometro) {
       const veh = vehicles.find(v => v.id === form.vehicle_id)
-      if (veh && (!veh.km_atual || payload.km_odometro > veh.km_atual)) {
+      if (veh && (!veh.km_atual || (payload.km_odometro > veh.km_atual && payload.km_odometro - veh.km_atual <= 20000))) {
         await supabase.from('crm_vehicles')
           .update({ km_atual: payload.km_odometro, updated_at: new Date().toISOString() })
           .eq('id', form.vehicle_id)
@@ -657,7 +657,7 @@ function RegistrarFeitaModal({ semCusto, manutencao, vehicles, drivers, onClose,
     }).eq('id', manutencao.id)
 
     // 3) Update vehicle km
-    if (!veh?.km_atual || kmNum > veh.km_atual) {
+    if (!veh?.km_atual || (kmNum > veh.km_atual && kmNum - veh.km_atual <= 20000)) {
       await supabase.from('crm_vehicles')
         .update({ km_atual: kmNum, updated_at: today })
         .eq('id', manutencao.vehicle_id)

@@ -454,14 +454,21 @@ function RegistrarKmModal({ veiculo, ultimo, onClose, onSaved }: {
   const [saving, setSaving] = useState(false)
   useEscKey(useCallback(onClose, [onClose]))
 
-  const referencia = Math.max(ultimo?.km ?? 0, veiculo.km_atual ?? 0)
+  // Referência = último registro (o km_atual do cadastro só sobe e pode guardar um erro de digitação).
+  const referencia = ultimo?.km ?? veiculo.km_atual ?? 0
   const kmNum = Math.floor(Number(km))
   const valido = km !== '' && Number.isFinite(kmNum) && kmNum >= 0 && !!data
   const menor = valido && referencia > 0 && kmNum < referencia
+  const diasDesde = ultimo?.data
+    ? Math.max(1, Math.round((new Date(data).getTime() - new Date(ultimo.data).getTime()) / 86400000))
+    : 30
+  const limite = 1000 * diasDesde // acima disso é quase certo dígito a mais
+  const muitoMaior = valido && referencia > 0 && kmNum - referencia > limite
 
   async function salvar() {
     if (!valido) return
     if (menor && !window.confirm(`O km informado (${fmtKm(kmNum)}) é menor que o último registrado (${fmtKm(referencia)}). Registrar mesmo assim?`)) return
+    if (muitoMaior && !window.confirm(`O km informado (${fmtKm(kmNum)}) está ${fmtKm(kmNum - referencia)} acima do último registrado (${fmtKm(referencia)}). Confira se não há dígito a mais. Registrar mesmo assim?`)) return
     setSaving(true)
     const { error } = await supabase.from('frota_odometro_registros').insert({ vehicle_id: veiculo.id, km: kmNum, data })
     setSaving(false)
