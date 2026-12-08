@@ -1,3 +1,4 @@
+import BlocoProducao from './BlocoProducao'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus, Search, RefreshCw, AlertCircle, X, Pencil, Trash2, CheckCircle2, User, Truck, Building2, Settings, ClipboardList } from 'lucide-react'
 import { endOfMonth, endOfWeek, format, startOfMonth, startOfWeek } from 'date-fns'
@@ -191,6 +192,9 @@ export function CardOcorrencia({ o, isAdmin, onEdit, onResolver, onDelete }: {
             {o.created_by_nome && <span>· registrada por {o.created_by_nome}</span>}
           </div>
           {o.resolucao && <p className="text-xs text-green-700 dark:text-green-400 mt-1"><strong>Resolução:</strong> {o.resolucao}</p>}
+          <BlocoProducao origem="ocorrencia_logistica" origemId={o.id} compacto somenteLeitura={!onEdit}
+            titulo={`${o.tipo?.nome ?? 'Ocorrência'}${o.cliente_nome ? ' · ' + o.cliente_nome : ''}`} descricao={o.descricao}
+            clientId={o.client_id} clienteNome={o.cliente_nome} prioridade={o.gravidade} />
         </div>
         {(onEdit || onResolver || onDelete) && (
           <div className="flex gap-0.5 shrink-0">
