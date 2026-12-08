@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase'
 import { chaveConta } from '../../lib/jornada'
 import { useAuth } from '../../contexts/AuthContext'
 import type { ComiteNota } from '../../types'
+import BlocoProducao from '../BlocoProducao'
 
 interface Props {
   semanaIni: string
@@ -46,6 +47,8 @@ export default function NotasComite({ semanaIni, clienteNome, clientId, dealId, 
             <Gavel size={11} /> Comitê · {format(new Date(n.created_at), 'dd/MM')}{n.created_by_nome ? ` · ${n.created_by_nome}` : ''}
           </p>
           <p className="text-slate-700 dark:text-slate-200 whitespace-pre-wrap">{n.texto}</p>
+          <BlocoProducao origem="comite_nota" origemId={n.id} compacto
+            titulo={`${clienteNome}: ${n.texto.split('\n')[0]}`} descricao={n.texto} clientId={clientId} clienteNome={clienteNome} />
         </div>
       ))}
       {aberto ? (

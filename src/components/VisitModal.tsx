@@ -8,6 +8,7 @@ import ResponsaveisPicker from './ResponsaveisPicker'
 import ClientSearchInput from './ClientSearchInput'
 import { useAuth } from '../contexts/AuthContext'
 import AmostraProdutosInput from './AmostraProdutosInput'
+import BlocoProducao from './BlocoProducao'
 
 interface Props {
   visit?: Visit | null
@@ -494,6 +495,11 @@ export default function VisitModal({ visit, initialClientName, onClose, onSaved 
             <label className="label">Relatório</label>
             <textarea className="input resize-none" rows={3} value={form.report} onChange={e => set('report', e.target.value)} placeholder="O que aconteceu? Resultados, próximos passos..." />
           </div>
+          {visit && (
+            <BlocoProducao origem="visita" origemId={visit.id}
+              titulo={`${visit.client_name}: ${(form.report || form.demand || '').split('\n')[0]}`}
+              descricao={form.report || form.demand || ''} clienteNome={visit.client_name} />
+          )}
 
           {/* Converter em Negócio */}
           {visit && !visit.deal_id && (

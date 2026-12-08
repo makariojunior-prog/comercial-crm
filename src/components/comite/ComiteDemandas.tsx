@@ -7,6 +7,8 @@ import { fmtDia, fmtDate } from '../../lib/format'
 import { useAuth } from '../../contexts/AuthContext'
 import { useEscKey } from '../../hooks/useEscKey'
 import ClientSearchInput from '../ClientSearchInput'
+import BlocoProducao from '../BlocoProducao'
+import RetornosProducao from './RetornosProducao'
 import { SETORES_DEMANDA, type ComiteDemanda, type Prioridade3, type SetorDemanda, type StatusDemanda } from '../../types'
 
 const STATUS: Record<StatusDemanda, { rotulo: string; cor: string }> = {
@@ -79,6 +81,7 @@ export default function ComiteDemandas({ ini }: { ini: string }) {
 
   return (
     <div className="space-y-3">
+      <RetornosProducao />
       <div className="card p-3 space-y-2">
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex gap-1 bg-slate-100 dark:bg-slate-700 rounded-lg p-1">
@@ -147,16 +150,17 @@ export default function ComiteDemandas({ ini }: { ini: string }) {
                       <span>Aberta em {fmtDate(d.created_at)}{['aberta', 'em_andamento'].includes(d.status) && dias > 0 ? ` · há ${dias}d` : ''}{d.created_by_nome ? ` por ${d.created_by_nome}` : ''}</span>
                     </div>
                     {d.resolucao && <p className="text-xs text-green-700 dark:text-green-400 mt-1"><strong>Resolução:</strong> {d.resolucao}</p>}
+                    {d.setor === 'Produção' && <BlocoProducao origem="comite" origemId={d.id} titulo={d.titulo} descricao={d.descricao ?? ''} somenteLeitura />}
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     <div className="flex gap-0.5">
-                      {['aberta', 'em_andamento'].includes(d.status) && (
+                      {['aberta', 'em_andamento'].includes(d.status) && d.setor !== 'Produção' && (
                         <button onClick={() => mudarStatus(d, 'resolvida')} className="btn-ghost p-1.5 text-green-600" title="Marcar como resolvida"><CheckCircle2 size={15} /></button>
                       )}
                       <button onClick={() => setEditando(d)} className="btn-ghost p-1.5 text-slate-500" title="Editar"><Pencil size={14} /></button>
                       {isAdmin && <button onClick={() => excluir(d)} className="btn-ghost p-1.5 text-red-400 hover:text-red-600" title="Excluir"><Trash2 size={14} /></button>}
                     </div>
-                    {d.status === 'aberta' && <button onClick={() => mudarStatus(d, 'em_andamento')} className="text-[11px] text-blue-600 hover:underline">Em andamento</button>}
+                    {d.status === 'aberta' && d.setor !== 'Produção' && <button onClick={() => mudarStatus(d, 'em_andamento')} className="text-[11px] text-blue-600 hover:underline">Em andamento</button>}
                     {['resolvida', 'cancelada'].includes(d.status) && <button onClick={() => mudarStatus(d, 'aberta')} className="text-[11px] text-slate-500 hover:underline">Reabrir</button>}
                   </div>
                 </div>
