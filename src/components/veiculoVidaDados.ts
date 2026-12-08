@@ -190,8 +190,11 @@ export async function carregarVidaVeiculo(vehicleId: string, kmCadastro: number 
 
   const { mantidas, descartadas } = limpar(brutas)
   const ultima = mantidas[mantidas.length - 1]
-  if (kmCadastro && kmCadastro > 0 && (!ultima || kmCadastro > ultima.km)) {
-    mantidas.push({ data: hoje, ordem: 'zzz', km: kmCadastro, fonte: 'cadastro' })
+  // O km do cadastro só entra se for plausível frente à última leitura: ele só sobe (gatilho e telas),
+  // então um erro de digitação para cima ficava gravado lá e virava o "Km atual" da tela.
+  if (kmCadastro && kmCadastro > 0) {
+    const cad: Leitura = { data: hoje, ordem: 'zzz', km: kmCadastro, fonte: 'cadastro' }
+    if (!ultima || (kmCadastro > ultima.km && coerente(ultima, cad))) mantidas.push(cad)
   }
 
   const saltos: Salto[] = []
