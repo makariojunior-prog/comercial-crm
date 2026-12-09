@@ -32,6 +32,7 @@ const RevendaPage        = lazy(() => import('./pages/RevendaPage'))
 const AgendaPage         = lazy(() => import('./pages/AgendaPage'))
 const ComodatoPage       = lazy(() => import('./pages/ComodatoPage'))
 const LojaPage           = lazy(() => import('./pages/LojaPage'))
+const ChamadosPage       = lazy(() => import('./pages/ChamadosPage'))
 
 function PageLoader() {
 
@@ -86,6 +87,7 @@ export default function App() {
                 <Route path="/agenda"          element={<AgendaPage />} />
                 <Route path="/comodato"        element={<ComodatoPage />} />
                 <Route path="/loja"            element={<LojaPage />} />
+                <Route path="/chamados"        element={<ChamadosPage />} />
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
 
               </Route>
