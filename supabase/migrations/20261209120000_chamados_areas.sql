@@ -130,7 +130,7 @@ grant usage on sequence public.chamado_seq to service_role;
 
 -- 4) Auxiliares ----------------------------------------------------------------------------------------
 create or replace function public.chamado_prazo(p_prioridade text, p_base date default current_date) returns date
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select p_base + case p_prioridade when 'alta' then 2 when 'baixa' then 10 else 5 end
 $$;
 
