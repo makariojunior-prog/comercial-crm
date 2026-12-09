@@ -13,7 +13,7 @@ Vite + React 18 + TypeScript + Tailwind + Supabase. `HashRouter`; `ThemeProvider
 - `npm run dev` · `npm run build` (`tsc -b && vite build`). Não há script de lint nem testes.
 - Rotas: todas declaradas em `src/App.tsx` (dashboard, negocios, visitas, tarefas, clientes, rotas,
   notas, promotoria, tabelas, usuarios, comite, ia, configuracoes, logistica, varejo, conversas, social,
-  atacado, clientes-varejo, cobranca, comissao, revenda, agenda, comodato, loja). `/negocios` e
+  atacado, clientes-varejo, cobranca, comissao, revenda, agenda, comodato, loja, chamados). `/negocios` e
   `/visitas` abrem a mesma tela (`NegociosVisitas`). `comite` e `ia` só admin.
 - Deploy: Vercel (`base: '/'`) ou GitHub Pages (`base: '/comercial-crm/'`, `npm run deploy`); ver
   `vite.config.ts`. `vercel.json` define cabeçalhos de segurança (sem iframe) e cache immutable em `/assets`.
@@ -49,6 +49,8 @@ Projeto `taicaxtjtikdajmhtsxc`, o mesmo do RH (`rh-app`), do Compras (`compras_*
   `crm_frota_gastos`; não crie escrita nova em `frota_custos` para datas pós-corte.
 - Monitoramento de conversas por IA está **desligado** desde 22/09/2026.
 - Delivery: o app só **monitora** o status das lojas; os pedidos entram pelo Cardápio Web.
+- **Chamados entre áreas** (tabelas `chamados`, `chamado_eventos`; migration deste repo, compartilhada com RH, Compras,
+  Loja e Produção): `docs/CHAMADOS.md`. Mudou o componente aqui, replique nos outros apps.
 
 ## Onde está o resto
 

@@ -16,6 +16,7 @@ import ResumoPedidosWidget from '../components/ResumoPedidosWidget'
 import AgendaWidget from '../components/AgendaWidget'
 import DeliveryDashboardCard from '../components/DeliveryDashboardCard'
 import ErrorBoundary from '../components/ErrorBoundary'
+import ChamadosCard from '../components/chamados/ChamadosCard'
 import { usePreferences, DEFAULT_DASHBOARD_WIDGETS } from '../contexts/PreferencesContext'
 import { useSearchParams } from 'react-router-dom'
 
@@ -245,6 +246,8 @@ export default function DashboardNegocios() {
 
   return (
     <div className="space-y-5">
+      {/* Chamados entre áreas: sempre no topo, para todos */}
+      <ErrorBoundary><ChamadosCard /></ErrorBoundary>
       <div className="space-y-6">
         {/* ── Seção Fixa — definida pelo administrador (Visível para todos os usuários) ── */}
         {effectiveFixedWidgets.some(w => w.visible) && (

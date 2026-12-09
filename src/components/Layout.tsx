@@ -5,7 +5,7 @@ import {
   CheckCircle2, Users, Calendar, Settings, Route, StickyNote, Truck,
   ShoppingBag, MessageSquare, Instagram, Package2, Store, Banknote, TrendingUp,
   Building2, CalendarDays, PanelLeft, PanelBottom, Search, ChevronsLeft, ChevronsRight,
-  PackageOpen, LayoutGrid, UserCheck, Handshake, Sparkles,
+  PackageOpen, LayoutGrid, UserCheck, Handshake, Sparkles, LifeBuoy,
 } from 'lucide-react'
 import logoUrl from '../assets/logo.svg'
 import { useAuth } from '../contexts/AuthContext'
@@ -58,6 +58,7 @@ const NAV_ITEMS: { to: string; icon: any; label: string; module: ModuleId | 'adm
   { to: '/comite',         icon: Handshake,       label: 'Comitê',           module: 'admin'           },
   { to: '/ia',             icon: Sparkles,        label: 'IA',               module: 'admin'           },
   { to: '/usuarios',       icon: ShieldCheck,     label: 'Usuários',         module: 'admin'           },
+  { to: '/chamados',       icon: LifeBuoy,        label: 'Chamados',         module: 'personal'        },
   { to: '/configuracoes',  icon: Settings,        label: 'Configurações',    module: 'personal'        },
 ]
 
